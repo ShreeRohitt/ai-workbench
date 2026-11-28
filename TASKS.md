@@ -134,4 +134,5 @@ Data: IBM HR Analytics Employee Attrition (fictional data created by IBM), 1,470
   - [ ] Step 4: project README (problem, approach, results table from code that ran, limitations, what's next).
   - [ ] Step 5: DECISIONS, LEARNINGS (Rohit), 5-question interview (includes re-practise of M4 Q4: scaling + intervention effect).
 - Next step: Step 2, the fairness metric function (Rohit).
+    - Set up 2026-11-28 (Claude): `attrition/fairness.py` with `oof_flags` (out-of-fold top-10% flags, same 25 folds; test: per-fold precision matches `cross_validate`) and the `group_rates` stub + 7 spec tests (`tests/test_fairness.py`, currently failing; checked against a throwaway implementation, deleted). `features.age_band`: under 30 (n 258), 30-39 (497), 40-49 (282), 50+ (139) on train.
 - README must state the time window: the 16% leaver rate covers the dataset's unknown label window, not one month. "17 of ~38 leavers at k=30" is per ~235 employees over that window; at ~16%/year, a month has only ~3 leavers per 235 (found in the M3 interview Q3, 2026-11-21).

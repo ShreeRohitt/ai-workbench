@@ -43,6 +43,18 @@ GROUPS = {
 }
 
 
+AGE_BANDS = {"under 30": (18, 29), "30-39": (30, 39), "40-49": (40, 49), "50+": (50, 200)}
+
+
+def age_band(age: pd.Series) -> pd.Series:
+    """Age -> "under 30" / "30-39" / "40-49" / "50+", for fairness checks only (not a model input).
+
+    (Boilerplate: Claude.)
+    """
+    bins = [lo - 0.5 for lo, _ in AGE_BANDS.values()] + [float("inf")]
+    return pd.cut(age, bins=bins, labels=list(AGE_BANDS), right=False).astype(str)
+
+
 def add_overtime_and_level1(df: pd.DataFrame) -> pd.DataFrame:
     """Return a copy of df with an int 0/1 column `overtime_and_level1`.
 
