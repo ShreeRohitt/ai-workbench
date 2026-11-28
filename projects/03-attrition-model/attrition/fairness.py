@@ -1,6 +1,7 @@
 """Fairness checks on out-of-fold predictions: does the top-10% list treat groups differently?
 
-`oof_flags`: Claude (wiring, same folds as cross_validate). `group_rates`: Rohit (core logic).
+`oof_flags`, `fairness_table`, plots: Claude (wiring). `group_rates`: written by Claude at
+Rohit's request (2026-11-28), walked through in session.
 Groups (Gender, age band, MaritalStatus) are never model inputs; they are only used here.
 """
 
@@ -76,7 +77,151 @@ def group_rates(flagged: pd.Series, left: pd.Series, group: pd.Series) -> pd.Dat
     A rate whose denominator is 0 (e.g. nobody in the group flagged) is NaN, not an error;
     so is its standard error.
     Raises ValueError if the three indexes differ, or flagged/left hold anything but 0 and 1.
-
-    Core logic: Rohit.
     """
-    raise NotImplementedError("Rohit: Step 2 of 03-M5")
+    if not (flagged.index.equals(left.index) and flagged.index.equals(group.index)):
+        raise ValueError("flagged, left and group must share the same index")
+    for name, values in (("flagged", flagged), ("left", left)):
+        if not set(pd.unique(values)).issubset({0, 1}):
+            raise ValueError(f"{name} must contain only 0 and 1")
+
+    people = pd.DataFrame({"flagged": flagged, "left": left, "group": group})
+    people["hit"] = people["flagged"] * people["left"]  # on the list AND actually left
+    counts = people.groupby("group").agg(
+        n=("flagged", "size"),
+        n_leavers=("left", "sum"),
+        n_flagged=("flagged", "sum"),
+        hits=("hit", "sum"),
+    )
+
+    out = counts[["n", "n_leavers", "n_flagged"]].copy()
+    for rate, numerator, denominator in [
+        ("flag_rate", "n_flagged", "n"),
+        ("precision", "hits", "n_flagged"),
+        ("recall", "hits", "n_leavers"),
+    ]:
+        den = counts[denominator].where(counts[denominator] > 0)  # 0 -> NaN, so p is NaN
+        p = counts[numerator] / den
+        out[rate] = p
+        out[f"{rate}_se"] = np.sqrt(p * (1 - p) / den)
+    out.index.name = None
+    return out.sort_index()
+
+
+def fairness_table(flags: pd.DataFrame, group: pd.Series) -> pd.DataFrame:
+    """`group_rates` on each CV repeat (everyone once), averaged over repeats.
+
+    Counts and standard errors are per repeat, i.e. based on the real number of people, not
+    5x that. `*_repeat_sd` is the spread of each rate across repeats (fold-split noise only).
+    """
+    per_repeat = [
+        group_rates(d["flagged"], d["left"], group.loc[d.index]) for _, d in flags.groupby("repeat")
+    ]
+    stacked = pd.concat(per_repeat)
+    table = stacked.groupby(level=0).mean()
+    for rate in ("flag_rate", "precision", "recall"):
+        table[f"{rate}_repeat_sd"] = stacked[rate].groupby(level=0).std()
+    return table
+
+
+ATTRIBUTES = ["Gender", "Age band", "MaritalStatus"]
+RATES = {"flag_rate": "Flag rate", "precision": "Precision", "recall": "Recall"}
+
+
+def plot_fairness(tables: dict[str, pd.DataFrame], overall: dict[str, float], path) -> None:
+    """Rows = attribute, columns = rate. Dot = group's rate, bar = 95% interval (±1.96 SE),
+    vertical line = whole-population value. (Boilerplate: Claude.)"""
+    import matplotlib.pyplot as plt
+
+    from attrition.plots import BAR, INK, INK_2, RULE
+
+    heights = [len(t) for t in tables.values()]
+    fig, axes = plt.subplots(
+        len(tables),
+        len(RATES),
+        figsize=(11, 0.55 * sum(heights) + 2),
+        sharex="col",
+        gridspec_kw={"height_ratios": heights},
+    )
+    for r, (attr, table) in enumerate(tables.items()):
+        labels = [f"{g}  (n={int(n)})" for g, n in zip(table.index, table["n"], strict=True)]
+        for c, (rate, title) in enumerate(RATES.items()):
+            ax = axes[r, c]
+            y = np.arange(len(table))
+            ax.errorbar(
+                table[rate],
+                y,
+                xerr=1.96 * table[f"{rate}_se"],
+                fmt="o",
+                color=BAR,
+                ecolor=BAR,
+                elinewidth=2,
+                markersize=6,
+                capsize=0,
+            )
+            ax.axvline(overall[rate], color=INK_2, lw=1, ls="--", zorder=0)
+            ax.set_yticks(y, labels if c == 0 else [""] * len(y))
+            ax.set_ylim(len(table) - 0.5, -0.5)
+            ax.set_xlim(0, 1)
+            ax.grid(axis="x", color=RULE, lw=0.5)
+            ax.tick_params(colors=INK_2, length=0)
+            for side in ("top", "right", "left"):
+                ax.spines[side].set_visible(False)
+            ax.spines["bottom"].set_color(RULE)
+            if r == 0:
+                ax.set_title(title, loc="left", fontsize=11, color=INK)
+            if c == 0:
+                ax.set_ylabel(attr, color=INK, fontsize=10)
+    fig.text(
+        0.01,
+        0.005,
+        "Plain LR, out-of-fold top 10%, averaged over 5 CV repeats. "
+        "Bar = 95% interval; dashed line = everyone.",
+        fontsize=8,
+        color=INK_2,
+    )
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def main() -> None:
+    from pathlib import Path
+
+    from attrition.baselines import logistic_model
+    from attrition.features import CATEGORICAL, NUMERIC, age_band
+    from attrition.load import load_raw
+    from attrition.split import make_split
+
+    train, _ = make_split(load_raw())
+    flags = oof_flags(train, logistic_model(NUMERIC, CATEGORICAL))
+    groups = {
+        "Gender": train["Gender"],
+        "Age band": age_band(train["Age"]).replace({"under 30": "<30"}),
+        "MaritalStatus": train["MaritalStatus"],
+    }
+    order = {"Age band": ["<30", "30-39", "40-49", "50+"]}
+    everyone = fairness_table(flags, pd.Series("all", index=train.index)).iloc[0]
+    overall = {rate: everyone[rate] for rate in RATES}
+
+    tables = {}
+    pd.set_option("display.width", 140)
+    print(
+        f"Plain LR, out-of-fold top 10%, 5 repeats. Everyone: n {int(everyone.n)}, "
+        + ", ".join(f"{r} {overall[r]:.3f}" for r in RATES)
+    )
+    for attr, group in groups.items():
+        table = fairness_table(flags, group)
+        if attr in order:
+            table = table.loc[order[attr]]
+        table.insert(2, "leave_rate", table["n_leavers"] / table["n"])
+        tables[attr] = table
+        cols = ["n", "leave_rate", "n_flagged"] + [c for r in RATES for c in (r, f"{r}_se")]
+        print(f"\n{attr}\n{table[cols].round(3).to_string()}")
+
+    path = Path(__file__).resolve().parents[1] / "docs" / "figures" / "fairness.png"
+    plot_fairness(tables, overall, path)
+    print(f"\nplot: {path}")
+
+
+if __name__ == "__main__":
+    main()
