@@ -136,11 +136,13 @@ Data: IBM HR Analytics Employee Attrition (fictional data created by IBM), 1,470
       - Age: flag <30 0.174 ± 0.024, 30-39 0.096, 40-49 0.068, 50+ 0.058. Precision 0.751 ± 0.064 / 0.594 ± 0.071 / **0.311 ± 0.105** / 0.528 ± 0.175 (8 flagged per repeat). Recall 0.457 / 0.379 / **0.231 ± 0.082** / 0.280 ± 0.116.
       - Marital: flag Single 0.171 ± 0.019 vs Married 0.076, Divorced 0.059 (leave rates 25.5% / 12.2% / 11.0%) although marital status is not an input. Precision Married **0.418 ± 0.077** vs Single 0.711 ± 0.057; recall Married **0.261 ± 0.054** vs Single 0.476 ± 0.051.
     - Bets settled: under-30 flag rate 17.4% (Rohit 25% too high; Claude 18–24% just missed). Precision <30 > 50+: both right; 50+ has 8 flagged per repeat (± 0.175), so not comparable (Claude's caveat held).
-    - Interpretation (Rohit): pending.
+    - Interpretation (Rohit, 2026-11-28; review notes in brackets): Singles' higher flag rate is proportional to risk [right: flag 2.25× vs leave 2.09×]; recall is the fairness metric that matters because a flag is a supportive call, and married leavers are under-served [right: 0.26 ± 0.05 vs 0.48 ± 0.05, ~3 SE; the 40-49 gap ~2 SE among ~27 comparisons is weaker]; the drivers describe young people, so married/older leavers get smaller pushes [right; their reasons (relocation, family, plateau) aren't in the data].
+    - Decided (Rohit): A, document the gap in the model card with deployment guidance; no quotas, no marital status as input (DECISIONS 2026-11-28).
+  - [x] Step 2 closed 2026-11-28.
   - [ ] Step 3: one-page model card (intended use, out-of-scope uses, data + label window, metrics with ±, fairness, limitations). Rohit drafts, Claude reviews.
   - [ ] Step 4: project README (problem, approach, results table from code that ran, limitations, what's next).
   - [ ] Step 5: DECISIONS, LEARNINGS (Rohit), 5-question interview (includes re-practise of M4 Q4: scaling + intervention effect).
-- Next step: Step 2, the fairness metric function (Rohit).
+- Next step: Step 3, the model card (Rohit drafts).
     - Set up 2026-11-28 (Claude): `attrition/fairness.py` with `oof_flags` (out-of-fold top-10% flags, same 25 folds; test: per-fold precision matches `cross_validate`) and the `group_rates` stub + 7 spec tests (`tests/test_fairness.py`, currently failing; checked against a throwaway implementation, deleted). `features.age_band`: under 30 (n 258), 30-39 (497), 40-49 (282), 50+ (139) on train.
     - Bets (2026-11-28, before any fairness output), plain LR, OOF top 10%: Rohit **under 30 has the highest flag rate, ~25%; precision higher for under 30 than 50+** ("people leave more at a younger age"). Claude **under 30 highest at 18–24%; precision higher for under 30, but 50+ will have so few people flagged (< 10 per repeat) that its precision can't be compared**.
 - README must state the time window: the 16% leaver rate covers the dataset's unknown label window, not one month. "17 of ~38 leavers at k=30" is per ~235 employees over that window; at ~16%/year, a month has only ~3 leavers per 235 (found in the M3 interview Q3, 2026-11-21).

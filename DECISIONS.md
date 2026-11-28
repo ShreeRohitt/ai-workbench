@@ -109,3 +109,8 @@
 - Chose: (1) overtime cap, Level 1 first; (2) early-career support; (3) stock none → some. Each has a randomised pilot with a rough detectable-effect size and a caveat (`docs/chro_recommendations.md`).
 - Alternatives: Sales Representative as #2 (Rohit's draft, with a travel lever).
 - Why: Sales Reps leave at 41.7% but n = 60 (± ~6 points), JobRole falls from #3 (LR) to #7 (LightGBM) once career stage is available, and the travel lever had no supporting evidence. Early career (≤ 2 years worked) is 51.0% (n = 96) vs 13.1% (n = 1,080), is #1–2 in both models and stable across folds, and covers most of the Sales Rep signal.
+
+## 2026-11-28 · 03: the married/older recall gap is documented, not corrected
+- Chose (Rohit): keep plain LR unchanged; report the gap in the model card with deployment guidance ("not on the list ≠ low risk"; managers still check in with mid-career and senior staff; collect manager changes, time in grade, relocation requests in future data).
+- Alternatives: top 10% within each marital group (quota); marital status as a model input.
+- Why: on out-of-fold predictions (1,176 train rows, 5 repeats) recall is 0.261 ± 0.054 for married leavers vs 0.476 ± 0.051 for single (~3 SE); precision 0.418 vs 0.711. The flag-rate difference itself tracks risk (Single flag 2.25× married, leave rate 2.09×). The top drivers describe young, junior leavers, and older or married leavers' reasons aren't in the data. A quota or a marital-status input would mean deciding on a protected attribute, which is worse than a documented gap, and was ruled out on 2026-10-28. Gender shows no clear gap on any rate.
