@@ -124,3 +124,24 @@ Data: IBM HR Analytics Employee Attrition (fictional data created by IBM), 1,470
 ### 03-M5 · Model card, fairness checks, README — `todo`
 - First step: score plain LR on the locked test set, once (k = 10% = 30 of 294 and the capacity table).
 - README must state the time window: the 16% leaver rate covers the dataset's unknown label window, not one month. "17 of ~38 leavers at k=30" is per ~235 employees over that window; at ~16%/year, a month has only ~3 leavers per 235 (found in the M3 interview Q3, 2026-11-21).
+
+## 06 · Warranty early warning (NHTSA complaints) — milestones
+Data: NHTSA ODI complaints + recalls flat files (public US government data). Why: early warning, text mining and data quality are what automotive warranty / quality teams hire for. Public data only.
+Plan approved 2026-12-10 (Rohit). Started while 03-M5 is parked.
+- M1: download, profile, data quality log
+- M2: text cleaning + failure-theme clustering for one model
+- M3: monthly early-warning chart (CUSUM) for one component
+- M4: backtest: do alerts fire before real recalls?
+- M5: README, DECISIONS, LEARNINGS, interview
+- Later, if a denominator is found: survival / Weibull, MIS/MOP.
+
+### 06-M1 · Download, profile, data quality log — `in-progress` (branch `06-m1-data-quality`)
+- Goal: a reproducible raw dataset and an honest, counted log of its quality problems.
+- Acceptance:
+  - [ ] Step 1: Rohit finds the complaints flat file + field descriptions; answers the 3 schema questions (VIN length / check digit, denominator, which date drives reporting lag) before loading anything.
+  - [ ] Step 2: `scripts/fetch_data.sh` filled in (URL + SHA256), data in `data/raw/` (not committed).
+  - [ ] Step 3: loader with explicit column names and dtypes (file has no header row); row count and checksum logged.
+  - [ ] Step 4: quality checks as tested functions in `warranty/quality.py` (Rohit writes the core checks); `docs/data_quality_log.md` filled with counts + examples.
+  - [ ] Step 5: "What this data can't tell you" paragraph (Rohit).
+  - [ ] Done checks: `uv run pytest` green, `uv run ruff check` clean.
+- Next step: Step 1 (Rohit).
