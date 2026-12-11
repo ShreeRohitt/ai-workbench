@@ -138,10 +138,16 @@ Plan approved 2026-12-10 (Rohit). Started while 03-M5 is parked.
 ### 06-M1 · Download, profile, data quality log — `in-progress` (branch `06-m1-data-quality`)
 - Goal: a reproducible raw dataset and an honest, counted log of its quality problems.
 - Acceptance:
-  - [ ] Step 1: Rohit finds the complaints flat file + field descriptions; answers the 3 schema questions (VIN length / check digit, denominator, which date drives reporting lag) before loading anything.
+  - [x] Step 1: Rohit finds the complaints flat file + field descriptions; answers the 3 schema questions (VIN length / check digit, denominator, which date drives reporting lag) before loading anything.
+    - Answers (Rohit, 2026-12-11). Files: `https://static.nhtsa.gov/odi/ffdd/cmpl/FLAT_CMPL.zip` + `CMPL.txt` (51 fields, tab-delimited, no header, dates YYYYMMDD; fields 50–51 added 2026-04-30).
+      - VIN: 11 chars (truncated, privacy) → full check digit impossible (OK). Checks possible: length 11; no I/O/Q; pos 9 in 0–9/X; pos 10 year code vs `YEARTXT` (Rohit: OK). Taught: year code also skips U/Z/0 and repeats every 30 years (resolve with received date).
+      - Denominator: none, no sales / vehicles-in-service field (OK). Taught: counts mix fleet size with failure rate; compare a model to itself over time or use within-model shares; README says "most complaints", never "least reliable".
+      - Dates: `LDATE` = received by NHTSA, `DATEA` = added to file, `FAILDATE` = incident. First answer had DATEA as received; Rohit corrected it from the schema. Lag = FAILDATE→LDATE; charting by FAILDATE makes recent months look low. M4 backtest must filter on `LDATE` (leakage otherwise).
+      - Open: trade-off of charting M3 on LDATE vs FAILDATE (not yet answered).
+    - Decided: no pinned checksum (file updates daily). One download; record date + SHA256 + row count in `docs/data_quality_log.md`. Point-in-time views come from filtering on `LDATE`, not snapshots. Limitation: NHTSA may edit or delete old records.
   - [ ] Step 2: `scripts/fetch_data.sh` filled in (URL + SHA256), data in `data/raw/` (not committed).
   - [ ] Step 3: loader with explicit column names and dtypes (file has no header row); row count and checksum logged.
   - [ ] Step 4: quality checks as tested functions in `warranty/quality.py` (Rohit writes the core checks); `docs/data_quality_log.md` filled with counts + examples.
   - [ ] Step 5: "What this data can't tell you" paragraph (Rohit).
   - [ ] Done checks: `uv run pytest` green, `uv run ruff check` clean.
-- Next step: Step 1 (Rohit).
+- Next step: Step 2 (Rohit): fetch script prints checksum; download once; record it.
